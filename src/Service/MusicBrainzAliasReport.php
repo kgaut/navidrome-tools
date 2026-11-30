@@ -11,6 +11,8 @@ final class MusicBrainzAliasReport
     public bool $dryRun = false;
     public int $artistsConsidered = 0;
     public int $artistsQueried = 0;
+    /** Artists answered from the search cache, without a MB call (#325). */
+    public int $cacheHits = 0;
     public int $skippedAlreadyAliased = 0;
     public int $skippedAlreadyOwned = 0;
     public int $aliasesCreated = 0;

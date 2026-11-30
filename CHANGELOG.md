@@ -9,6 +9,22 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Modifié
+
+- **Alias MusicBrainz : cache des recherches, sync de nuit nettement plus court**
+  (issue #325). `app:aliases:musicbrainz` interrogeait chaque nuit tous les
+  artistes non matchés (~3 h à 1 req/s). Les candidats renvoyés par
+  MusicBrainz sont désormais gardés 30 à 44 jours par artiste (table
+  `musicbrainz_artist_search_cache`, migration `Version20261130120000`) et
+  confrontés à la bibliothèque à chaque passage : seuls les artistes nouveaux
+  ou expirés sont réinterrogés. Nouveau compteur `cache_hits`.
+
+### Corrigé
+
+- **Alias MusicBrainz : erreurs passagères** (issue #325). Un 503 (limite de
+  débit ou surcharge de MusicBrainz) ou une erreur réseau est réessayé deux
+  fois, après 3 puis 6 s, au lieu de compter tout de suite en erreur.
+
 ## [2.2.3] - 2026-11-30
 
 ### Corrigé

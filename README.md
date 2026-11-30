@@ -553,6 +553,15 @@ Stratégie :
 
 Throttle obligatoire (MB exige ≈ 1 req/s par UA) ; UA contact-bearing
 **requis** dans `MUSICBRAINZ_USER_AGENT` (cf. section *MusicBrainz* plus haut).
+Un 503 ou une erreur réseau est réessayé deux fois (après 3 puis 6 s).
+
+Les recherches MusicBrainz sont **mises en cache** par artiste (table
+`musicbrainz_artist_search_cache`) pendant 30 à 44 jours, la durée variant
+d'un artiste à l'autre pour étaler les expirations : seuls les artistes
+nouveaux ou expirés coûtent une requête. Le cache garde les candidats, pas le
+verdict, qui est recalculé à chaque passage contre la bibliothèque du moment.
+Une recherche en échec n'est pas mise en cache.
+
 Lancer `app:scrobbles:requeue-unmatched` puis `app:scrobbles:rematch` ensuite
 pour appliquer les alias créés.
 

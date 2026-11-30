@@ -98,6 +98,7 @@ class SuggestAliasesMusicBrainzCommand extends Command
                 action: fn () => $this->suggester->suggest($target, $dryRun, $limit, $beforeQuery, $confirm),
                 extractMetrics: static fn (MusicBrainzAliasReport $r): array => [
                     'queried' => $r->artistsQueried,
+                    'cache_hits' => $r->cacheHits,
                     'created' => $r->aliasesCreated,
                     'ambiguous' => $r->ambiguous,
                     'no_match' => $r->noMatch,
@@ -156,6 +157,7 @@ class SuggestAliasesMusicBrainzCommand extends Command
             ['Already aliased (skipped)' => (string) $report->skippedAlreadyAliased],
             ['Already owned by lib (skipped)' => (string) $report->skippedAlreadyOwned],
             ['Queried MusicBrainz' => (string) $report->artistsQueried],
+            ['From the search cache' => (string) $report->cacheHits],
             ['Unique-match aliases' => sprintf('%d  (+%d plays)', $report->aliasesCreated, $report->playsCovered)],
             ['Ambiguous (skipped)' => (string) $report->ambiguous],
             ['No library match' => (string) $report->noMatch],
