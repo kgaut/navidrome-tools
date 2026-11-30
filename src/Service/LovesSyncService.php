@@ -196,10 +196,17 @@ class LovesSyncService
             }
 
             try {
-                $done = $dryRun ? $provider->identify($artist, $title, $mbid) !== null : $provider->love($artist, $title, $mbid);
-                if ($done) {
+                // The identified MBID (tag, or cached lookup) can be loved
+                // already even when the Navidrome tag is missing and the
+                // spellings differ: compare it too, or it is re-sent every
+                // night (#323). identify() hits the cache, love() reuses it.
+                $identified = $provider->identify($artist, $title, $mbid);
+                if ($identified !== null && isset($alreadyLovedMbids[$identified])) {
+                    $report->alreadyInSync++;
+                } elseif ($identified !== null && ($dryRun || $provider->love($artist, $title, $identified))) {
                     $report->applied++;
                     $alreadyLoved[$key] = true;
+                    $alreadyLovedMbids[$identified] = true;
                 } else {
                     $report->unmatched++;
                 }
