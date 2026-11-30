@@ -93,11 +93,11 @@ class ListenBrainzClientTest extends TestCase
 
     public function testHttpErrorIsWrapped(): void
     {
-        $http = new MockHttpClient([new MockResponse('nope', ['http_code' => 500])]);
+        $http = new MockHttpClient([new MockResponse('nope', ['http_code' => 404])]);
         $client = new ListenBrainzClient($http, 'alice');
 
         $this->expectException(ListenBrainzException::class);
-        $this->expectExceptionMessage('HTTP 500');
+        $this->expectExceptionMessage('HTTP 404');
         $client->recommendedRecordings(10);
     }
 }

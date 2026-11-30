@@ -9,6 +9,14 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Corrigé
+
+- **ListenBrainz : une erreur passagère faisait échouer tout le sync de nuit**
+  (issue #324). Une erreur de transport (TLS, connexion, délai), une réponse
+  HTTP 5xx ou un corps illisible sont désormais réessayés trois fois, après
+  2, 4 puis 8 s, avant d'abandonner. Concerne l'import des écoutes, les
+  coups de cœur et les recommandations.
+
 ## [2.2.2] - 2026-11-30
 
 ### Sécurité
