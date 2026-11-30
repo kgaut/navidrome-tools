@@ -9,6 +9,14 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Corrigé
+
+- **Coups de cœur : `app:loves:push` renvoyait chaque nuit les mêmes
+  coups de cœur** (issue #323). Un morceau sans MBID dans Navidrome, aimé
+  sur ListenBrainz sous une autre graphie, n'était reconnu ni par graphie ni
+  par fichier : il était renvoyé à chaque passage. Le MBID identifié (tag ou
+  recherche en cache) est désormais comparé aux coups de cœur déjà lus.
+
 ## [2.2.0] - 2026-11-28
 
 ### Ajouté

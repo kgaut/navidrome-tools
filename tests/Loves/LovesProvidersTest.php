@@ -88,7 +88,7 @@ class LovesProvidersTest extends TestCase
         $this->assertSame(1, $report->alreadyInSync);
         $this->assertSame(1, $report->applied);
         $this->assertSame(1, $report->unmatched);
-        $this->assertSame([['B', 'New', 'rec-2'], ['C', 'Unknown', null]], $loved);
+        $this->assertSame([['B', 'New', 'rec-2']], $loved);
     }
 
     public function testPushTreatsATrackResolvingToALovedMediaFileAsInSync(): void
@@ -107,6 +107,31 @@ class LovesProvidersTest extends TestCase
 
         $this->assertSame(1, $report->alreadyInSync);
         $this->assertSame([], $loved);
+    }
+
+    public function testPushTreatsALookedUpMbidAlreadyLovedAsInSync(): void
+    {
+        // #323: no MBID tag in Navidrome, other spelling on ListenBrainz, no
+        // file resolved — only the looked-up MBID tells it is loved already.
+        $navidrome = $this->createMock(NavidromeRepository::class);
+        $navidrome->method('iterateStarredMediaFiles')->willReturnCallback(static function (): \Generator {
+            yield ['id' => 'mf-1', 'artist' => 'A', 'title' => 'Song', 'album' => '', 'mbid' => null, 'starred_at' => null];
+            yield ['id' => 'mf-2', 'artist' => 'B', 'title' => 'New', 'album' => '', 'mbid' => null, 'starred_at' => null];
+        });
+        $navidrome->method('findMediaFileByMbid')->willReturn(null);
+        $navidrome->method('findMediaFileByArtistTitle')->willReturn(null);
+        $loved = [];
+        $provider = $this->provider(
+            [new LastFmLovedTrack('A feat. X', 'Song', 'rec-1', null)],
+            $loved,
+            ["A\0Song" => 'rec-1', "B\0New" => 'rec-2'],
+        );
+
+        $report = (new LovesSyncService($navidrome, $this->createMock(LastFmClient::class)))->pushFromNavidrome($provider);
+
+        $this->assertSame(1, $report->alreadyInSync);
+        $this->assertSame(1, $report->applied);
+        $this->assertSame([['B', 'New', 'rec-2']], $loved);
     }
 
     public function testPushDryRunForecastsUnidentifiableTracks(): void
@@ -130,12 +155,16 @@ class LovesProvidersTest extends TestCase
     /**
      * @param list<LastFmLovedTrack>    $existing
      * @param list<array{0: string, 1: string, 2: ?string}> $loved collects love() calls
+     * @param array<string, string>     $lookups MBID found by lookup, keyed by "artist\0title"
      */
-    private function provider(array $existing, array &$loved): LovesProviderInterface
+    private function provider(array $existing, array &$loved, array $lookups = []): LovesProviderInterface
     {
         $provider = $this->createMock(LovesProviderInterface::class);
         $provider->method('user')->willReturn('bob');
         $provider->method('iterateLoved')->willReturn($existing);
+        $provider->method('identify')->willReturnCallback(
+            static fn (string $a, string $t, ?string $m): ?string => $m ?? ($lookups[$a . "\0" . $t] ?? null),
+        );
         $provider->method('love')->willReturnCallback(static function (string $a, string $t, ?string $m) use (&$loved): bool {
             $loved[] = [$a, $t, $m];
 
