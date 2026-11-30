@@ -4,6 +4,7 @@ namespace App\Tests\Recommendation;
 
 use App\LastFm\LastFmScrobble;
 use App\Recommendation\ListenBrainzClient;
+use App\Recommendation\ListenBrainzException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -117,6 +118,49 @@ class ListenBrainzClientListensTest extends TestCase
 
         $this->assertCount(1, $listens);
         $this->assertSame([7], $slept);
+    }
+
+    /**
+     * #324: a TLS/transport error, a 5xx and an unreadable body are retried
+     * with a growing delay; the page is then read normally.
+     */
+    public function testRetriesTransientFailuresWithAGrowingDelay(): void
+    {
+        $slept = [];
+        $http = new MockHttpClient([
+            new MockResponse('', ['error' => 'TLS connect error']),
+            new MockResponse('', ['http_code' => 502]),
+            new MockResponse('{"payload": {"listens": [', ['response_headers' => ['content-type' => 'application/json']]),
+            $this->page([$this->listen(100, 'a')]),
+        ]);
+        $client = new ListenBrainzClient($http, 'alice', sleeper: static function (int $s) use (&$slept): void {
+            $slept[] = $s;
+        });
+
+        $listens = iterator_to_array($client->streamListens(), false);
+
+        $this->assertCount(1, $listens);
+        $this->assertSame([2, 4, 8], $slept);
+    }
+
+    public function testGivesUpAfterTheTransientRetries(): void
+    {
+        $calls = 0;
+        $http = new MockHttpClient(static function () use (&$calls): MockResponse {
+            $calls++;
+
+            return new MockResponse('', ['http_code' => 503]);
+        });
+        $client = new ListenBrainzClient($http, 'alice', sleeper: static function (int $s): void {
+        });
+
+        $this->expectException(ListenBrainzException::class);
+        $this->expectExceptionMessage('HTTP 503');
+        try {
+            iterator_to_array($client->streamListens(), false);
+        } finally {
+            $this->assertSame(ListenBrainzClient::MAX_TRANSIENT_RETRIES + 1, $calls);
+        }
     }
 
     public function testSkipsListensWithoutArtistOrTitle(): void

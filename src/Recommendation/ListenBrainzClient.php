@@ -37,6 +37,12 @@ class ListenBrainzClient
     /** Retries of one page after a HTTP 429 before giving up. */
     private const MAX_RATE_LIMIT_RETRIES = 5;
 
+    /** Retries after a transport error, a HTTP 5xx or an unreadable body (#324). */
+    public const MAX_TRANSIENT_RETRIES = 3;
+
+    /** First delay before a transient retry, doubled each time (2, 4, 8 s). */
+    private const TRANSIENT_RETRY_BASE_SECONDS = 2;
+
     /** @var \Closure(int): void */
     private \Closure $sleeper;
 
@@ -366,6 +372,13 @@ class ListenBrainzClient
     }
 
     /**
+     * One API call. A 429 waits for the announced reset (up to
+     * MAX_RATE_LIMIT_RETRIES times). A transient failure — transport error
+     * (TLS, connection, timeout), HTTP 5xx or unreadable body — is retried
+     * up to MAX_TRANSIENT_RETRIES times with a growing delay (#324): a single
+     * hiccup must not fail a whole night sync. Every call made here is
+     * idempotent (reads, feedback score set), so a retry is safe.
+     *
      * @param array<string, mixed> $options extra HttpClient options (query, json)
      *
      * @return array<mixed>
@@ -377,9 +390,10 @@ class ListenBrainzClient
             $headers['Authorization'] = 'Token ' . $this->token;
         }
 
-        try {
-            $attempt = 0;
-            while (true) {
+        $rateLimited = 0;
+        $transient = 0;
+        while (true) {
+            try {
                 $response = $this->httpClient->request($method, $url, $options + [
                     'headers' => $headers,
                     'timeout' => 20,
@@ -387,34 +401,42 @@ class ListenBrainzClient
                 $status = $response->getStatusCode();
                 $responseHeaders = $response->getHeaders(false);
                 $resetIn = max(1, (int) ($responseHeaders['x-ratelimit-reset-in'][0] ?? 1));
-                if ($status === 429 && $attempt < self::MAX_RATE_LIMIT_RETRIES) {
-                    $attempt++;
+                if ($status === 429 && $rateLimited < self::MAX_RATE_LIMIT_RETRIES) {
+                    $rateLimited++;
                     ($this->sleeper)($resetIn);
                     continue;
                 }
-                break;
-            }
-            if ($status === 204) {
-                return [];
-            }
-            if ($status >= 400) {
-                throw new ListenBrainzException(sprintf('ListenBrainz HTTP %d on %s %s', $status, $method, $url));
-            }
+                if ($status === 204) {
+                    return [];
+                }
+                if ($status >= 500 && $transient < self::MAX_TRANSIENT_RETRIES) {
+                    ($this->sleeper)(self::TRANSIENT_RETRY_BASE_SECONDS << $transient++);
+                    continue;
+                }
+                if ($status >= 400) {
+                    throw new ListenBrainzException(sprintf('ListenBrainz HTTP %d on %s %s', $status, $method, $url));
+                }
 
-            /** @var array<mixed> $body */
-            $body = $response->toArray(false);
+                /** @var array<mixed> $body */
+                $body = $response->toArray(false);
+            } catch (ListenBrainzException $e) {
+                throw $e;
+            } catch (ExceptionInterface $e) {
+                // Transport error, or a body that is not valid JSON.
+                if ($transient < self::MAX_TRANSIENT_RETRIES) {
+                    ($this->sleeper)(self::TRANSIENT_RETRY_BASE_SECONDS << $transient++);
+                    continue;
+                }
+                throw new ListenBrainzException(sprintf('ListenBrainz request failed: %s', $e->getMessage()), 0, $e);
+            }
 
             // Last call of the window: wait for the reset instead of
             // collecting a 429 on the next page.
             if (($responseHeaders['x-ratelimit-remaining'][0] ?? null) === '0') {
                 ($this->sleeper)($resetIn);
             }
-        } catch (ListenBrainzException $e) {
-            throw $e;
-        } catch (ExceptionInterface $e) {
-            throw new ListenBrainzException(sprintf('ListenBrainz request failed: %s', $e->getMessage()), 0, $e);
-        }
 
-        return $body;
+            return $body;
+        }
     }
 }
