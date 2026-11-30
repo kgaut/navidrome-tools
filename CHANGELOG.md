@@ -9,6 +9,8 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+## [2.2.1] - 2026-11-30
+
 ### Corrigé
 
 - **Coups de cœur : `app:loves:push` renvoyait chaque nuit les mêmes
@@ -661,7 +663,8 @@ L'ancienne POC reste accessible via le tag `poc-v0`.
   `BackupService`, sessions persistantes ; CI (phpcs, PHPStan, PHPUnit, lint
   Twig, build Docker).
 
-[Non publié]: https://github.com/kgaut/navidrome-tools/compare/2.2.0...HEAD
+[Non publié]: https://github.com/kgaut/navidrome-tools/compare/2.2.1...HEAD
+[2.2.1]: https://github.com/kgaut/navidrome-tools/compare/2.2.0...2.2.1
 [2.2.0]: https://github.com/kgaut/navidrome-tools/compare/2.1.1...2.2.0
 [2.1.1]: https://github.com/kgaut/navidrome-tools/compare/2.1.0...2.1.1
 [2.1.0]: https://github.com/kgaut/navidrome-tools/compare/2.0.1...2.1.0
