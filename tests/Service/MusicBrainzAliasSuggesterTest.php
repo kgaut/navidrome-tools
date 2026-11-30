@@ -8,6 +8,7 @@ use App\MusicBrainz\MusicBrainzException;
 use App\Navidrome\NavidromeRepository;
 use App\Repository\LastFmArtistAliasRepository;
 use App\Repository\LastFmMatchCacheRepository;
+use App\Repository\MusicBrainzArtistSearchCacheRepository;
 use App\Repository\ScrobbleSyncRepository;
 use App\Service\MusicBrainzAliasReport;
 use App\Service\MusicBrainzAliasSuggester;
@@ -28,13 +29,33 @@ class MusicBrainzAliasSuggesterTest extends TestCase
         array $unmatched,
         array $libArtists,
         array $existingAliases = [],
+        ?MusicBrainzArtistSearchCacheRepository $searchCache = null,
+        ?MusicBrainzClient $client = null,
     ): MusicBrainzAliasSuggester {
+        if ($client !== null) {
+            return $this->build($client, $unmatched, $libArtists, $existingAliases, $searchCache);
+        }
         $client = $this->createMock(MusicBrainzClient::class);
         $stub = $client->method('searchArtist');
         $mbResponse instanceof MusicBrainzException
             ? $stub->willThrowException($mbResponse)
             : $stub->willReturn($mbResponse);
 
+        return $this->build($client, $unmatched, $libArtists, $existingAliases, $searchCache);
+    }
+
+    /**
+     * @param list<array{artist: string, plays: int}> $unmatched
+     * @param list<string>                            $libArtists
+     * @param array<string, true>                     $existingAliases
+     */
+    private function build(
+        MusicBrainzClient $client,
+        array $unmatched,
+        array $libArtists,
+        array $existingAliases,
+        ?MusicBrainzArtistSearchCacheRepository $searchCache,
+    ): MusicBrainzAliasSuggester {
         $navidrome = $this->createMock(NavidromeRepository::class);
         $normalized = [];
         foreach ($libArtists as $a) {
@@ -59,7 +80,73 @@ class MusicBrainzAliasSuggesterTest extends TestCase
             $aliasRepo,
             $cacheRepo,
             $em,
+            $searchCache,
         );
+    }
+
+    /**
+     * #325: a cached search is replayed without a MB call nor the throttle,
+     * and re-matched against the current library.
+     */
+    public function testCachedSearchIsReplayedWithoutCallingMusicBrainz(): void
+    {
+        $cache = $this->createMock(MusicBrainzArtistSearchCacheRepository::class);
+        $cache->method('findFresh')->willReturn([
+            new MusicBrainzArtistCandidate('mbid-beatles', 'The Beatles', 100, ['Beatles, The']),
+        ]);
+        $cache->expects($this->never())->method('save');
+        $client = $this->createMock(MusicBrainzClient::class);
+        $client->expects($this->never())->method('searchArtist');
+
+        $suggester = $this->makeSuggester(
+            mbResponse: [],
+            unmatched: [['artist' => 'Beatles, The', 'plays' => 42]],
+            libArtists: ['The Beatles'],
+            searchCache: $cache,
+            client: $client,
+        );
+        $throttled = 0;
+
+        $report = $suggester->suggest('navidrome', dryRun: true, limit: 0, beforeQuery: static function () use (&$throttled): void {
+            $throttled++;
+        });
+
+        $this->assertSame(1, $report->cacheHits);
+        $this->assertSame(0, $report->artistsQueried);
+        $this->assertSame(0, $throttled);
+        $this->assertSame(1, $report->aliasesCreated);
+    }
+
+    public function testSearchIsCachedButNotAFailedOne(): void
+    {
+        $saved = [];
+        $cache = $this->createMock(MusicBrainzArtistSearchCacheRepository::class);
+        $cache->method('findFresh')->willReturn(null);
+        $cache->method('save')->willReturnCallback(static function (string $key, array $candidates) use (&$saved): void {
+            $saved[] = $key;
+        });
+        $client = $this->createMock(MusicBrainzClient::class);
+        $client->method('searchArtist')->willReturnCallback(static function (string $name): array {
+            if ($name === 'Broken') {
+                throw new MusicBrainzException('MusicBrainz rate-limited (503) on "Broken".');
+            }
+
+            return [];
+        });
+
+        $suggester = $this->makeSuggester(
+            mbResponse: [],
+            unmatched: [['artist' => 'Nobody', 'plays' => 5], ['artist' => 'Broken', 'plays' => 3]],
+            libArtists: ['Someone'],
+            searchCache: $cache,
+            client: $client,
+        );
+
+        $report = $suggester->suggest('navidrome', dryRun: true, limit: 0);
+
+        $this->assertSame(2, $report->artistsQueried);
+        $this->assertSame(1, $report->mbErrors);
+        $this->assertSame([NavidromeRepository::normalize('Nobody')], $saved);
     }
 
     public function testUniqueMatchOnAliasCreatesArtistAlias(): void

@@ -18,11 +18,24 @@ class MusicBrainzClient
 {
     private const DEFAULT_BASE_URL = 'https://musicbrainz.org/ws/2/';
 
+    /** Retries after a 503 (rate limit / overload) or a transport error (#325). */
+    public const MAX_RETRIES = 2;
+
+    /** First delay before a retry, doubled each time (3, 6 s). */
+    private const RETRY_BASE_SECONDS = 3;
+
+    /** @var \Closure(int): void */
+    private \Closure $sleeper;
+
     public function __construct(
         private readonly HttpClientInterface $httpClient,
         private readonly string $userAgent,
         private readonly string $baseUrl = self::DEFAULT_BASE_URL,
+        ?\Closure $sleeper = null,
     ) {
+        $this->sleeper = $sleeper ?? static function (int $seconds): void {
+            sleep($seconds);
+        };
     }
 
     /**
@@ -49,29 +62,45 @@ class MusicBrainzClient
             'limit' => max(1, min(25, $limit)),
         ];
 
-        try {
-            $response = $this->httpClient->request('GET', rtrim($this->baseUrl, '/') . '/artist/', [
-                'query' => $params,
-                'headers' => [
-                    'User-Agent' => $this->userAgent,
-                    'Accept' => 'application/json',
-                ],
-                'timeout' => 15,
-            ]);
-            $status = $response->getStatusCode();
-        } catch (ExceptionInterface $e) {
-            throw new MusicBrainzException(
-                sprintf('MusicBrainz request failed for "%s": %s', $name, $e->getMessage()),
-                0,
-                $e,
-            );
-        }
+        // A 503 (MB rate limit or overload) and a transport error are
+        // transient: retried with a growing delay before giving up (#325).
+        $attempt = 0;
+        while (true) {
+            try {
+                $response = $this->httpClient->request('GET', rtrim($this->baseUrl, '/') . '/artist/', [
+                    'query' => $params,
+                    'headers' => [
+                        'User-Agent' => $this->userAgent,
+                        'Accept' => 'application/json',
+                    ],
+                    'timeout' => 15,
+                ]);
+                $status = $response->getStatusCode();
+            } catch (ExceptionInterface $e) {
+                if ($attempt < self::MAX_RETRIES) {
+                    ($this->sleeper)(self::RETRY_BASE_SECONDS << $attempt++);
+                    continue;
+                }
+                throw new MusicBrainzException(
+                    sprintf('MusicBrainz request failed for "%s": %s', $name, $e->getMessage()),
+                    0,
+                    $e,
+                );
+            }
 
-        if ($status === 503) {
-            // 503 = rate-limited. Surface a typed error so the caller can back
-            // off / retry rather than silently treating "no result" as truth.
+            if ($status !== 503) {
+                break;
+            }
+            if ($attempt < self::MAX_RETRIES) {
+                ($this->sleeper)(self::RETRY_BASE_SECONDS << $attempt++);
+                continue;
+            }
+
+            // Still rate-limited: surface a typed error so the caller counts
+            // it rather than silently treating "no result" as truth.
             throw new MusicBrainzException(sprintf('MusicBrainz rate-limited (503) on "%s".', $name));
         }
+
         if ($status >= 400) {
             throw new MusicBrainzException(sprintf('MusicBrainz HTTP %d on "%s".', $status, $name));
         }

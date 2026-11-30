@@ -77,14 +77,49 @@ class MusicBrainzClientTest extends TestCase
         $this->assertSame('OK', $candidates[0]->name);
     }
 
-    public function testRaisesOnRateLimit503(): void
+    public function testRaisesOnRateLimit503AfterTheRetries(): void
     {
-        $http = new MockHttpClient(new MockResponse('', ['http_code' => 503]));
-        $client = new MusicBrainzClient($http, 'ua');
+        $calls = 0;
+        $http = new MockHttpClient(static function () use (&$calls): MockResponse {
+            $calls++;
 
-        $this->expectException(MusicBrainzException::class);
-        $this->expectExceptionMessageMatches('/rate-limited/i');
-        $client->searchArtist('whoever');
+            return new MockResponse('', ['http_code' => 503]);
+        });
+        $slept = [];
+        $client = new MusicBrainzClient($http, 'ua', sleeper: static function (int $s) use (&$slept): void {
+            $slept[] = $s;
+        });
+
+        try {
+            $client->searchArtist('whoever');
+            $this->fail('Expected a MusicBrainzException.');
+        } catch (MusicBrainzException $e) {
+            $this->assertMatchesRegularExpression('/rate-limited/i', $e->getMessage());
+        }
+        $this->assertSame(MusicBrainzClient::MAX_RETRIES + 1, $calls);
+        $this->assertSame([3, 6], $slept);
+    }
+
+    /**
+     * #325: a 503 or a transport error is transient — retried, then the
+     * search succeeds.
+     */
+    public function testRetriesA503AndATransportErrorThenSucceeds(): void
+    {
+        $http = new MockHttpClient([
+            new MockResponse('', ['http_code' => 503]),
+            new MockResponse('', ['error' => 'TLS connect error']),
+            new MockResponse((string) json_encode(['artists' => [['id' => 'mbid-1', 'name' => 'OK', 'score' => 100]]])),
+        ]);
+        $slept = [];
+        $client = new MusicBrainzClient($http, 'ua', sleeper: static function (int $s) use (&$slept): void {
+            $slept[] = $s;
+        });
+
+        $candidates = $client->searchArtist('whoever');
+
+        $this->assertCount(1, $candidates);
+        $this->assertSame([3, 6], $slept);
     }
 
     public function testRaisesOnOther4xx5xx(): void

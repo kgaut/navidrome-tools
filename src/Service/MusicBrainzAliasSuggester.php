@@ -9,6 +9,7 @@ use App\MusicBrainz\MusicBrainzException;
 use App\Navidrome\NavidromeRepository;
 use App\Repository\LastFmArtistAliasRepository;
 use App\Repository\LastFmMatchCacheRepository;
+use App\Repository\MusicBrainzArtistSearchCacheRepository;
 use App\Repository\ScrobbleSyncRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -24,6 +25,9 @@ use Doctrine\ORM\EntityManagerInterface;
  *  - Walks distinct unmatched artists in the chosen target's scrobble_sync,
  *    ordered by play volume so the biggest wins land first if the run is
  *    capped via --limit.
+ *  - MB searches are cached per artist (#325), only new or expired ones
+ *    are queried again; the cached candidates are re-matched against the
+ *    current library on each run.
  *  - For each, queries MB once (the caller must throttle — MB rate-limits at
  *    ~1 req/s per UA) and intersects MB's candidate names + aliases with the
  *    library set:
@@ -51,6 +55,7 @@ class MusicBrainzAliasSuggester
         private readonly LastFmArtistAliasRepository $artistAliasRepo,
         private readonly LastFmMatchCacheRepository $cacheRepo,
         private readonly EntityManagerInterface $em,
+        private readonly ?MusicBrainzArtistSearchCacheRepository $searchCache = null,
     ) {
     }
 
@@ -120,16 +125,26 @@ class MusicBrainzAliasSuggester
             }
 
             $processed++;
-            if ($beforeQuery !== null) {
-                $beforeQuery($source);
-            }
-            $report->artistsQueried++;
 
-            try {
-                $candidates = $this->client->searchArtist($source);
-            } catch (MusicBrainzException) {
-                $report->mbErrors++;
-                continue;
+            // A search cached by a previous night is replayed without a call
+            // (and without the throttle): only new or expired artists cost a
+            // request (#325). Failed searches are never cached.
+            $candidates = $this->searchCache?->findFresh($sourceNorm);
+            if ($candidates !== null) {
+                $report->cacheHits++;
+            } else {
+                if ($beforeQuery !== null) {
+                    $beforeQuery($source);
+                }
+                $report->artistsQueried++;
+
+                try {
+                    $candidates = $this->client->searchArtist($source);
+                } catch (MusicBrainzException) {
+                    $report->mbErrors++;
+                    continue;
+                }
+                $this->searchCache?->save($sourceNorm, $candidates);
             }
 
             $suggestion = $this->buildSuggestion($source, $plays, $candidates, $owned, $ownedCanonical);
