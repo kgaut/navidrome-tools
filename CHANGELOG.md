@@ -9,6 +9,13 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Sécurité
+
+- **Dépendances vulnérables corrigées** (issue #312) : Symfony 7.4.23 → 7.4.24/25
+  (doctrine-bridge, framework-bundle, http-client, http-kernel, routing,
+  security-core, security-http…) et Twig 3.30.0 → 3.31.1, dans les
+  contraintes existantes. `composer audit` ne signale plus rien.
+
 ## [2.2.1] - 2026-11-30
 
 ### Corrigé
