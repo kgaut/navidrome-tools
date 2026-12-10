@@ -9,6 +9,8 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+## [2.4.0] - 2026-12-10
+
 ### Ajouté
 
 - **Recommandations : sources Deezer et ListenBrainz Labs, gratuites et sans
@@ -723,7 +725,8 @@ L'ancienne POC reste accessible via le tag `poc-v0`.
   `BackupService`, sessions persistantes ; CI (phpcs, PHPStan, PHPUnit, lint
   Twig, build Docker).
 
-[Non publié]: https://github.com/kgaut/navidrome-tools/compare/2.3.1...HEAD
+[Non publié]: https://github.com/kgaut/navidrome-tools/compare/2.4.0...HEAD
+[2.4.0]: https://github.com/kgaut/navidrome-tools/compare/2.3.1...2.4.0
 [2.3.1]: https://github.com/kgaut/navidrome-tools/compare/2.3.0...2.3.1
 [2.3.0]: https://github.com/kgaut/navidrome-tools/compare/2.2.3...2.3.0
 [2.2.3]: https://github.com/kgaut/navidrome-tools/compare/2.2.2...2.2.3
