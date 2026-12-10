@@ -22,11 +22,23 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *     recording MBID to its artist MBID(s) + names (Lidarr indexes by artist
  *     MBID, so this is what makes a recording recommendation actionable).
  *
+ * Similar artists (#332), on the Labs host:
+ *
+ *   - GET https://labs.api.listenbrainz.org/similar-artists/json
+ *     ?artist_mbids=…&algorithm=… → artists listened in the same sessions,
+ *     each with an absolute score. Anonymous; `algorithm` names one of the
+ *     datasets Labs publishes (they change from time to time).
+ *
  * The class only fetches + decodes; aggregation lives in the source.
  */
 class ListenBrainzClient
 {
     public const DEFAULT_BASE_URL = 'https://api.listenbrainz.org';
+
+    public const DEFAULT_LABS_BASE_URL = 'https://labs.api.listenbrainz.org';
+
+    /** Similar-artists dataset published by Labs (checked 2026-12-10). */
+    public const DEFAULT_SIMILAR_ARTISTS_ALGORITHM = 'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30';
 
     /** Metadata lookups are chunked to keep URLs/requests reasonable. */
     private const METADATA_CHUNK = 50;
@@ -53,6 +65,7 @@ class ListenBrainzClient
         #[\SensitiveParameter]
         private readonly string $token = '',
         ?\Closure $sleeper = null,
+        private readonly string $labsBaseUrl = self::DEFAULT_LABS_BASE_URL,
     ) {
         $this->sleeper = $sleeper ?? static function (int $seconds): void {
             sleep($seconds);
@@ -372,6 +385,36 @@ class ListenBrainzClient
     }
 
     /**
+     * Artists similar to one artist (#332), strongest first, from the Labs
+     * similar-artists dataset. Anonymous: the user token is not sent to the
+     * Labs host. An unknown artist yields an empty list.
+     *
+     * @return list<array{name: string, mbid: string, score: float}>
+     */
+    public function similarArtists(string $artistMbid, string $algorithm, int $limit): array
+    {
+        $rows = $this->request('GET', rtrim($this->labsBaseUrl, '/') . '/similar-artists/json', [
+            'query' => ['artist_mbids' => $artistMbid, 'algorithm' => $algorithm],
+        ], authenticate: false);
+
+        $out = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $name = trim((string) ($row['name'] ?? ''));
+            $mbid = trim((string) ($row['artist_mbid'] ?? ''));
+            if ($name === '' || $mbid === '' || $mbid === $artistMbid) {
+                continue;
+            }
+            $out[] = ['name' => $name, 'mbid' => $mbid, 'score' => (float) ($row['score'] ?? 0)];
+        }
+        usort($out, static fn (array $a, array $b): int => $b['score'] <=> $a['score']);
+
+        return array_slice($out, 0, max(0, $limit));
+    }
+
+    /**
      * One API call. A 429 waits for the announced reset (up to
      * MAX_RATE_LIMIT_RETRIES times). A transient failure — transport error
      * (TLS, connection, timeout), HTTP 5xx or unreadable body — is retried
@@ -383,10 +426,10 @@ class ListenBrainzClient
      *
      * @return array<mixed>
      */
-    private function request(string $method, string $url, array $options): array
+    private function request(string $method, string $url, array $options, bool $authenticate = true): array
     {
         $headers = ['Accept' => 'application/json'];
-        if (trim($this->token) !== '') {
+        if ($authenticate && trim($this->token) !== '') {
             $headers['Authorization'] = 'Token ' . $this->token;
         }
 

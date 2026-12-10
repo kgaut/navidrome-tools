@@ -34,6 +34,8 @@ parameters:
     env(RECO_PER_SEED): '20'
     env(RECO_LIMIT): '50'
     env(RECO_LISTENBRAINZ_COUNT): '100'
+    env(RECO_DEEZER_ENABLED): 'true'
+    env(RECO_LISTENBRAINZ_SIMILAR_ALGORITHM): 'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30'
     env(LISTENBRAINZ_USER): ''
     env(LISTENBRAINZ_BASE_URL): 'https://api.listenbrainz.org'
     env(LISTENBRAINZ_TOKEN): ''
@@ -133,6 +135,8 @@ parameters:
     reco.per_seed: '%env(int:RECO_PER_SEED)%'
     reco.limit: '%env(int:RECO_LIMIT)%'
     reco.listenbrainz_count: '%env(int:RECO_LISTENBRAINZ_COUNT)%'
+    reco.deezer_enabled: '%env(bool:RECO_DEEZER_ENABLED)%'
+    reco.listenbrainz_similar_algorithm: '%env(RECO_LISTENBRAINZ_SIMILAR_ALGORITHM)%'
     listenbrainz.user: '%env(LISTENBRAINZ_USER)%'
     listenbrainz.base_url: '%env(LISTENBRAINZ_BASE_URL)%'
     listenbrainz.token: '%env(LISTENBRAINZ_TOKEN)%'
@@ -477,6 +481,20 @@ services:
     App\Recommendation\ListenBrainzRecommendationSource:
         arguments:
             $count: '%reco.listenbrainz_count%'
+
+    App\Recommendation\ListenBrainzSimilarArtistsSource:
+        arguments:
+            $algorithm: '%reco.listenbrainz_similar_algorithm%'
+            $perSeedLimit: '%reco.per_seed%'
+
+    App\Recommendation\DeezerRecommendationSource:
+        arguments:
+            $enabled: '%reco.deezer_enabled%'
+            $perSeedLimit: '%reco.per_seed%'
+
+    App\Deezer\DeezerClient:
+        arguments:
+            $sleeper: null
 
     App\Twig\ScrobbleLinksExtension:
         arguments:

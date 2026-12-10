@@ -227,6 +227,25 @@ la dernière écoute déjà en base (raccord) : l'historique Last.fm importé re
 tel quel, rien n'est réimporté. Une écoute présente des deux côtés (même
 seconde, même artiste, même titre, même utilisateur) n'est stockée qu'une fois.
 
+### Recommandations d'artistes
+
+Sources d'artistes similaires à ton top d'écoute, cumulées :
+
+| Source | Prérequis |
+|---|---|
+| `deezer` | aucun : API publique, sans clé, à partir du nom de l'artiste |
+| `listenbrainz-labs` | aucun compte ; seulement pour les artistes dont Navidrome connaît l'identifiant MusicBrainz |
+| `listenbrainz` | `LISTENBRAINZ_USER` (recommandations personnalisées) |
+| `lastfm` | `LASTFM_API_KEY`, avec un abonnement Last.fm Pro depuis le 01/12/2026 |
+
+| Variable | Défaut | Description |
+|---|---|---|
+| `RECO_SEED_LIMIT` | `25` | nombre d'artistes de départ (ton top) |
+| `RECO_PER_SEED` | `20` | artistes similaires demandés par artiste de départ, à chaque source |
+| `RECO_LIMIT` | `50` | taille max de la liste finale |
+| `RECO_DEEZER_ENABLED` | `true` | `false` coupe la source Deezer |
+| `RECO_LISTENBRAINZ_SIMILAR_ALGORITHM` | `session_based_days_7500_…` | jeu de données de ListenBrainz Labs ; vide coupe la source |
+
 ### MusicBrainz
 
 Utilisé par `app:aliases:musicbrainz` (lookup en ligne pour la génération d'alias).

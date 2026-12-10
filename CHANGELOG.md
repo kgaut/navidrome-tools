@@ -9,6 +9,17 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Ajouté
+
+- **Recommandations : sources Deezer et ListenBrainz Labs, gratuites et sans
+  clé** (issue #332). Depuis que Last.fm exige un abonnement Pro, les
+  recommandations d'artistes étaient vides. Deux sources d'artistes similaires
+  s'ajoutent, actives par défaut : `deezer` (artistes liés, à partir du nom) et
+  `listenbrainz-labs` (artistes écoutés dans les mêmes sessions, à partir de
+  l'identifiant MusicBrainz connu de Navidrome). Nouvelles variables
+  `RECO_DEEZER_ENABLED` et `RECO_LISTENBRAINZ_SIMILAR_ALGORITHM`. ADR
+  `0332-recommandations-sources-gratuites-deezer-et-listenbrainz-labs`.
+
 ## [2.3.1] - 2026-12-10
 
 ### Corrigé
