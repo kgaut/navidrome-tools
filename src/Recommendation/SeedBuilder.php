@@ -12,7 +12,9 @@ use App\Navidrome\NavidromeRepository;
  *   - loved/starred artists — the strongest taste signal.
  *
  * Artists are deduped by normalized name (weights summed) and the top
- * `$limit` returned. No external calls here — cheap, runs inline.
+ * `$limit` returned, with their MusicBrainz id when the Navidrome `artist`
+ * table has one (ListenBrainz Labs needs it, #332). No external calls here —
+ * cheap, runs inline.
  */
 class SeedBuilder
 {
@@ -57,9 +59,16 @@ class SeedBuilder
 
         usort($acc, static fn (array $a, array $b): int => $b['weight'] <=> $a['weight']);
 
+        $mbidByName = [];
+        foreach ($this->navidrome->getArtistNamesByMbid() as $mbid => $names) {
+            foreach ($names as $name) {
+                $mbidByName[NavidromeRepository::normalize($name)] ??= (string) $mbid;
+            }
+        }
+
         $seeds = [];
         foreach (array_slice(array_values($acc), 0, $limit) as $s) {
-            $seeds[] = new ArtistSeed($s['name'], $s['weight']);
+            $seeds[] = new ArtistSeed($s['name'], $s['weight'], $mbidByName[NavidromeRepository::normalize($s['name'])] ?? null);
         }
 
         return $seeds;

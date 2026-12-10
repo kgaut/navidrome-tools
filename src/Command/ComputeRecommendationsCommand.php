@@ -90,7 +90,7 @@ class ComputeRecommendationsCommand extends Command
     private function printResult(SymfonyStyle $io, RecommendationResult $result): void
     {
         if ($result->count() === 0) {
-            $io->warning('Aucune recommandation (vérifiez LASTFM_API_KEY / LISTENBRAINZ_USER et votre historique).');
+            $io->warning('Aucune recommandation (vérifiez les sources : RECO_DEEZER_ENABLED, RECO_LISTENBRAINZ_SIMILAR_ALGORITHM, LISTENBRAINZ_USER, LASTFM_API_KEY, et votre historique).');
             return;
         }
 

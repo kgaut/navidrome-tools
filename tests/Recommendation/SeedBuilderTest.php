@@ -83,4 +83,20 @@ class SeedBuilderTest extends TestCase
         $this->assertSame('The Beatles', $seeds[0]->name);
         $this->assertEqualsWithDelta(80.0, $seeds[0]->weight, 0.001);
     }
+
+    public function testSeedsCarryTheLibraryArtistMbid(): void
+    {
+        // #332: ListenBrainz Labs needs the artist MBID.
+        $navidrome = $this->createMock(NavidromeRepository::class);
+        $navidrome->method('getTopArtistsWithDates')->willReturn([
+            ['artist' => 'Radiohead', 'plays' => 100],
+            ['artist' => 'Untagged', 'plays' => 50],
+        ]);
+        $navidrome->method('iterateStarredMediaFiles')->willReturnCallback(static fn (): \Generator => yield from []);
+        $navidrome->method('getArtistNamesByMbid')->willReturn(['mb-radiohead' => ['radiohead']]);
+
+        $seeds = (new SeedBuilder($navidrome))->build(10);
+
+        $this->assertSame(['mb-radiohead', null], array_map(static fn (ArtistSeed $s) => $s->mbid, $seeds));
+    }
 }
