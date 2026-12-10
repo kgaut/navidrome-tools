@@ -9,6 +9,16 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Corrigé
+
+- **Last.fm : l'erreur « Pro Required » reconnue comme clé refusée** (issue
+  #330). Depuis le 02/12/2026, Last.fm répond HTTP 403 avec l'erreur 33 à une
+  clé dont le propriétaire n'a pas d'abonnement Pro. Ce code n'était pas
+  reconnu : l'erreur remontait telle quelle et faisait échouer l'étape
+  recommandations du sync de nuit. Elle est désormais traitée comme une clé
+  refusée (#309) : message explicite, pas de nouvel essai, et la source
+  Last.fm des recommandations s'arrête sans bloquer les autres.
+
 ## [2.3.0] - 2026-11-30
 
 ### Modifié
