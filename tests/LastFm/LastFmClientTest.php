@@ -47,6 +47,25 @@ class LastFmClientTest extends TestCase
         $client->artistGetSimilar('k', 'Artist');
     }
 
+    public function testProRequiredErrorIsRejectedKeyWithoutRetry(): void
+    {
+        // #330: the answer measured in production since 2026-12-02.
+        $http = new MockHttpClient([
+            $this->json(['message' => 'Pro Required - The owner of this API key must have an active Pro subscription to call this method', 'error' => 33], 403),
+            $this->json(['similarartists' => ['artist' => []]]),
+        ]);
+        $client = new LastFmClient($http, pageDelaySeconds: 0);
+
+        try {
+            $client->artistGetSimilar('k', 'Artist');
+            $this->fail('Expected LastFmKeyRejectedException');
+        } catch (LastFmKeyRejectedException $e) {
+            $this->assertSame(33, $e->errorCode);
+            $this->assertStringContainsString('Last.fm Pro', $e->getMessage());
+        }
+        $this->assertSame(1, $http->getRequestsCount());
+    }
+
     public function testOtherApiErrorStaysPlainApiException(): void
     {
         $client = new LastFmClient(new MockHttpClient([
