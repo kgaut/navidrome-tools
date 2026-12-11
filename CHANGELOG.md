@@ -9,6 +9,16 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Modifié
+
+- **Non-matchés : remise en attente ciblée sur les nouveaux alias** (issue
+  #337). Le rattrapage du sync remet désormais en attente, à chaque passage,
+  les non-matchés que couvre un alias d'artiste ou de morceau créé depuis le
+  passage précédent. Le requeue complet (`app:scrobbles:requeue-unmatched`)
+  n'est plus nécessaire en routine : celui du 01/12/2026 avait remis 91 850
+  scrobbles en attente sans en matcher un seul. ADR
+  `0337-matching-remise-en-attente-ciblee-plus-de-requeue-mensuel`.
+
 ### Corrigé
 
 - **Rematch : un passage interrompu sur des erreurs d'API sort en échec**

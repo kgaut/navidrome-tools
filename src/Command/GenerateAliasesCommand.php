@@ -20,9 +20,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * per-strategy rules.
  *
  * Reads Navidrome read-only (no need to stop the container); writes only the
- * tools DB (alias + match-cache tables). Run `app:scrobbles:requeue-unmatched`
- * then `app:scrobbles:rematch` afterwards to actually re-resolve the unmatched
- * scrobbles through the new aliases.
+ * tools DB. The next sync or rematch puts the unmatched scrobbles the new
+ * aliases cover back in the queue and re-resolves them (#337).
  */
 #[AsCommand(
     name: 'app:aliases:generate',
@@ -135,7 +134,7 @@ class GenerateAliasesCommand extends Command
             $report->artistAliasesCreated,
             $report->trackAliasesCreated(),
             $report->playsCoveredArtist + $report->playsCoveredTrack,
-            $report->dryRun ? ' Re-run without --dry-run to persist.' : ' Run app:scrobbles:requeue-unmatched then app:scrobbles:rematch to apply them.',
+            $report->dryRun ? ' Re-run without --dry-run to persist.' : ' The next sync or rematch requeues and applies them.',
         ));
 
         return Command::SUCCESS;

@@ -91,4 +91,34 @@ class LastFmAliasRepository extends ServiceEntityRepository
 
         return (int) $qb->getQuery()->getSingleScalarResult();
     }
+
+    /**
+     * Aliases created after the given id (#337), keyed by `"artistNorm\0titleNorm"`, and the
+     * highest id seen — the watermark of the next call. Ids only grow, so
+     * the watermark does not depend on clocks.
+     *
+     * @return array{max_id: int, keys: array<string, true>}
+     */
+    public function addedSince(int $afterId): array
+    {
+        $maxId = $afterId;
+        $keys = [];
+        foreach (
+            $this->getEntityManager()->getConnection()->fetchAllAssociative(
+                'SELECT id, source_artist_norm AS a, source_title_norm AS t FROM lastfm_alias WHERE id > :after',
+                ['after' => $afterId],
+            ) as $r
+        ) {
+            $maxId = max($maxId, (int) $r['id']);
+            $keys[((string) $r['a']) . "\0" . ((string) $r['t'])] = true;
+        }
+
+        return ['max_id' => $maxId, 'keys' => $keys];
+    }
+
+    /** Highest alias id, 0 when there is none. */
+    public function maxId(): int
+    {
+        return (int) $this->getEntityManager()->getConnection()->fetchOne('SELECT COALESCE(MAX(id), 0) FROM lastfm_alias');
+    }
 }
