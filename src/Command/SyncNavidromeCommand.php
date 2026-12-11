@@ -74,6 +74,7 @@ class SyncNavidromeCommand extends Command
                         $io->writeln(sprintf('  considered=%d matched=%d duplicates=%d unmatched=%d', $c, $m, $d, $u));
                     },
                 ),
+                extractFailure: static fn (NavidromeSyncReport $r): ?string => $r->failureMessage(),
                 extractMetrics: static fn (NavidromeSyncReport $r) => [
                     'prepared' => $r->prepared,
                     'catch_up_requeued' => $r->catchUpRequeued,
@@ -108,6 +109,14 @@ class SyncNavidromeCommand extends Command
             $report->unmatched,
             $report->skipped,
         ));
+
+        $failure = $report->failureMessage();
+        if ($failure !== null) {
+            // Exit non-zero so the cron script notifies (#335).
+            $io->error($failure);
+
+            return Command::FAILURE;
+        }
 
         return Command::SUCCESS;
     }

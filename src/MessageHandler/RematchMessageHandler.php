@@ -48,6 +48,7 @@ class RematchMessageHandler
 
                 return $this->navidromeSync->process(limit: $message->limit, dryRun: $message->dryRun, run: $entry);
             },
+            extractFailure: static fn (NavidromeSyncReport $r): ?string => $r->failureMessage(),
             extractMetrics: static fn (NavidromeSyncReport $r): array => [
                 'considered' => $r->considered,
                 'matched' => $r->matched,
