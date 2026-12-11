@@ -20,4 +20,23 @@ final class NavidromeSyncReport
     public int $apiErrors = 0;
     /** True when the run stopped early after too many consecutive API errors. */
     public bool $abortedOnApiErrors = false;
+
+    /**
+     * Why the run counts as failed, or null. A run stopped by consecutive API
+     * errors left the rest of the queue pending: reporting it as a success hid
+     * a stalled queue for nine days (#335).
+     */
+    public function failureMessage(): ?string
+    {
+        if (!$this->abortedOnApiErrors) {
+            return null;
+        }
+
+        return sprintf(
+            'Run interrompu après %d erreur(s) d\'API consécutives sur %d scrobble(s) considéré(s) : le reste de la file '
+            . 'reste en attente. Vérifier l\'accès à Last.fm (clé, abonnement, disponibilité).',
+            $this->apiErrors,
+            $this->considered,
+        );
+    }
 }

@@ -111,6 +111,7 @@ class RematchCommand extends Command
                     // `app:scrobbles:requeue-unmatched`.
                     return $this->navidromeSync->process(limit: $limit, dryRun: $dryRun, run: $entry, progress: $progress, onMatch: $onMatch);
                 },
+                extractFailure: static fn (NavidromeSyncReport $r): ?string => $r->failureMessage(),
                 extractMetrics: static fn (NavidromeSyncReport $r): array => [
                     'considered' => $r->considered,
                     'matched' => $r->matched,
@@ -134,13 +135,18 @@ class RematchCommand extends Command
             $report->unmatched,
         ));
 
+        $failure = $report->failureMessage();
+        if ($failure !== null) {
+            // Exit non-zero so the cron script notifies (#335).
+            $io->error($failure);
+
+            return Command::FAILURE;
+        }
+
         if ($report->apiErrors > 0) {
             $io->warning(sprintf(
-                '%d scrobble(s) ignoré(s) sur erreur API Last.fm (laissés en pending, relancez pour réessayer).%s',
+                '%d scrobble(s) ignoré(s) sur erreur API Last.fm (laissés en pending, relancez pour réessayer).',
                 $report->apiErrors,
-                $report->abortedOnApiErrors
-                    ? ' Run interrompu : trop d\'erreurs consécutives (Last.fm indisponible ?).'
-                    : '',
             ));
         }
 

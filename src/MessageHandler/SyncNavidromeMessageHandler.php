@@ -32,6 +32,7 @@ class SyncNavidromeMessageHandler
                 toleranceSeconds: $message->toleranceSeconds,
                 run: $entry,
             ),
+            extractFailure: static fn (NavidromeSyncReport $r): ?string => $r->failureMessage(),
             extractMetrics: static fn (NavidromeSyncReport $r) => [
                 'prepared' => $r->prepared,
                 'catch_up_requeued' => $r->catchUpRequeued,

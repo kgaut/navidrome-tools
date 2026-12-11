@@ -9,6 +9,16 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Corrigé
+
+- **Rematch : un passage interrompu sur des erreurs d'API sort en échec**
+  (issue #335). Un passage arrêté après 25 erreurs d'API consécutives laissait
+  le reste de la file en attente, mais il était consigné « terminé avec
+  succès ». Du 02 au 10/12/2026, la file s'est ainsi arrêtée sans que rien ne
+  le signale. `app:scrobbles:sync-navidrome` et `app:scrobbles:rematch` sortent
+  désormais en erreur, avec un message explicite, et l'historique des runs
+  passe en erreur (donc notifié). Le travail déjà fait reste validé.
+
 ## [2.4.0] - 2026-12-10
 
 ### Ajouté
