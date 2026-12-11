@@ -28,8 +28,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * everything without writing.
  *
  * Reads Navidrome read-only (no need to stop the container); writes only the
- * tools DB. Run `app:scrobbles:requeue-unmatched` then `app:scrobbles:rematch`
- * afterwards to re-resolve the unmatched scrobbles through the new aliases.
+ * tools DB. The next sync or rematch puts the unmatched scrobbles the new
+ * aliases cover back in the queue and re-resolves them (#337).
  */
 #[AsCommand(
     name: 'app:aliases:musicbrainz',
@@ -170,7 +170,7 @@ class SuggestAliasesMusicBrainzCommand extends Command
             ucfirst($verb),
             $report->aliasesCreated,
             $report->playsCovered,
-            $report->dryRun ? ' Re-run without --dry-run to persist.' : ' Run app:scrobbles:requeue-unmatched then app:scrobbles:rematch to apply them.',
+            $report->dryRun ? ' Re-run without --dry-run to persist.' : ' The next sync or rematch requeues and applies them.',
         ));
     }
 }

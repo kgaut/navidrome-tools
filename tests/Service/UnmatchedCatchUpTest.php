@@ -4,6 +4,7 @@ namespace App\Tests\Service;
 
 use App\Entity\ScrobbleSync;
 use App\Navidrome\NavidromeRepository;
+use App\Repository\LastFmAliasRepository;
 use App\Repository\LastFmArtistAliasRepository;
 use App\Repository\LastFmMatchCacheRepository;
 use App\Repository\ScrobbleSyncRepository;
@@ -72,7 +73,7 @@ class UnmatchedCatchUpTest extends TestCase
 
         $out = $this->catchUp()->run();
 
-        $this->assertSame(['library_couples' => 0, 'expired_couples' => 0, 'requeued' => 0], $out);
+        $this->assertSame(['library_couples' => 0, 'alias_couples' => 0, 'expired_couples' => 0, 'requeued' => 0], $out);
         $this->assertSame('2026-11-01 10:00:00', $this->watermark());
     }
 
@@ -145,8 +146,12 @@ class UnmatchedCatchUpTest extends TestCase
         return $keys;
     }
 
-    private function catchUp(?LastFmArtistAliasRepository $aliases = null, int $ttl = 30, int $perRun = 200): UnmatchedCatchUp
-    {
+    private function catchUp(
+        ?LastFmArtistAliasRepository $aliases = null,
+        int $ttl = 30,
+        int $perRun = 200,
+        ?LastFmAliasRepository $trackAliases = null,
+    ): UnmatchedCatchUp {
         return new UnmatchedCatchUp(
             new NavidromeRepository($this->path, 'admin'),
             $this->syncRepo,
@@ -155,6 +160,72 @@ class UnmatchedCatchUpTest extends TestCase
             $aliases,
             $ttl,
             $perRun,
+            $trackAliases,
         );
+    }
+
+    public function testFirstRunOnlyRecordsTheAliasWatermarks(): void
+    {
+        // #337
+        $this->cache->method('freshNegativeKeys')->willReturn($this->allFresh());
+        [$artists, $tracks] = $this->aliasRepos(['max_id' => 0, 'keys' => []], ['max_id' => 0, 'keys' => []], 7, 3);
+        $artists->expects($this->never())->method('addedSince');
+
+        $out = $this->catchUp(aliases: $artists, trackAliases: $tracks)->run();
+
+        $this->assertSame(0, $out['alias_couples']);
+        $this->assertSame('7', $this->stored[UnmatchedCatchUp::SETTING_ARTIST_ALIAS_WATERMARK]);
+        $this->assertSame('3', $this->stored[UnmatchedCatchUp::SETTING_TRACK_ALIAS_WATERMARK]);
+        $this->assertSame([], $this->requeued);
+    }
+
+    public function testNewAliasesRequeueTheCouplesTheyCoverOnly(): void
+    {
+        // #337: an artist alias and a track alias created since the last run.
+        $this->stored[UnmatchedCatchUp::SETTING_ARTIST_ALIAS_WATERMARK] = '7';
+        $this->stored[UnmatchedCatchUp::SETTING_TRACK_ALIAS_WATERMARK] = '3';
+        $this->cache->method('freshNegativeKeys')->willReturn($this->allFresh());
+        $purged = [];
+        $this->cache->method('purgeByCouple')->willReturnCallback(function (string $a, string $t) use (&$purged): int {
+            $purged[] = $a;
+
+            return 1;
+        });
+        [$artists, $tracks] = $this->aliasRepos(
+            ['max_id' => 9, 'keys' => [NavidromeRepository::normalize('Gaël Faye') => true]],
+            ['max_id' => 4, 'keys' => [NavidromeRepository::normalize('Guts') . "\0" . NavidromeRepository::normalize('Take a Look Around You') => true]],
+        );
+
+        $out = $this->catchUp(aliases: $artists, trackAliases: $tracks)->run();
+
+        $this->assertSame(2, $out['alias_couples']);
+        $this->assertSame(0, $out['expired_couples']);
+        $this->assertSame(['Gaël Faye / Irruption', 'Guts / Take a Look Around You'], $this->requeued);
+        $this->assertSame(['Gaël Faye', 'Guts'], $purged);
+        $this->assertSame('9', $this->setting(UnmatchedCatchUp::SETTING_ARTIST_ALIAS_WATERMARK));
+        $this->assertSame('4', $this->setting(UnmatchedCatchUp::SETTING_TRACK_ALIAS_WATERMARK));
+    }
+
+    private function setting(string $key): ?string
+    {
+        return $this->stored[$key] ?? null;
+    }
+
+    /**
+     * @param array{max_id: int, keys: array<string, true>} $artistAdded
+     * @param array{max_id: int, keys: array<string, true>} $trackAdded
+     *
+     * @return array{0: LastFmArtistAliasRepository&MockObject, 1: LastFmAliasRepository&MockObject}
+     */
+    private function aliasRepos(array $artistAdded, array $trackAdded, int $artistMax = 0, int $trackMax = 0): array
+    {
+        $artists = $this->createMock(LastFmArtistAliasRepository::class);
+        $artists->method('addedSince')->willReturn($artistAdded);
+        $artists->method('maxId')->willReturn($artistMax);
+        $tracks = $this->createMock(LastFmAliasRepository::class);
+        $tracks->method('addedSince')->willReturn($trackAdded);
+        $tracks->method('maxId')->willReturn($trackMax);
+
+        return [$artists, $tracks];
     }
 }

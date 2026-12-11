@@ -152,9 +152,11 @@ Points d'attention (prod) :
   Entrées indépendantes :
   - `navidrome-sync.sh` — cycle de maintenance complet (loves, fetch, alias,
     stats, playlists, reco, purge) — SAUF rematch et sync des scrobbles ;
-  - `navidrome-unmatched-requeue.sh` — re-queue les non-matchés (reset → pending
-    + purge des négatifs du cache) SANS traitement ; DB outils uniquement, donc
-    pas d'arrêt du conteneur ni de backup ;
+  - `navidrome-unmatched-requeue.sh` — re-queue TOUS les non-matchés (reset →
+    pending + purge des négatifs du cache) SANS traitement ; DB outils
+    uniquement, donc pas d'arrêt du conteneur ni de backup. Ponctuel (après un
+    changement du matcher), pas en cron : le sync rattrape seul les nouveaux
+    alias et les ajouts à la bibliothèque ;
   - `navidrome-rematch.sh` — rematch par lots (traite ≤ `REMATCH_LIMIT`, défaut
     5000, morceaux en attente, sans re-queue) ;
   - `navidrome-rematch-full.sh` — rematch complet (re-queue TOUS les non-matchés
@@ -465,9 +467,10 @@ arrêté).
 Re-queue les scrobbles **non-matchés** : remet `unmatched` → `pending` et purge
 les négatifs du cache de matching (cible `navidrome`), **sans lancer la
 cascade**. Ne touche QUE la DB outils (`scrobble_sync` + `lastfm_match_cache`),
-jamais navidrome.db → aucun arrêt de conteneur ni backup. À lancer après ajout
-de pistes / création d'alias, puis laisser `rematch` (ou `sync-navidrome`)
-traiter le backlog.
+jamais navidrome.db → aucun arrêt de conteneur ni backup. Plus nécessaire après
+un ajout de pistes ou la création d'un alias, que le sync rattrape seul : à
+garder pour tout rejouer après un changement du matcher, puis laisser `rematch`
+(ou `sync-navidrome`) traiter le backlog.
 
 | Option | Description |
 |---|---|
@@ -703,11 +706,11 @@ php bin/console app:loves:lastfm-to-navidrome --auto-stop
 ```
 
 Ordre recommandé pour les alias : **`app:aliases:generate` →
-`app:aliases:musicbrainz` → `app:scrobbles:requeue-unmatched` →
-`app:scrobbles:rematch`** (les deux générateurs n'écrivent pas dans Navidrome —
-l'offline d'abord puisqu'il ne coûte rien et épuise les cas faciles, l'online
-ensuite pour ce qui reste ; `requeue-unmatched` remet les non-matchés en attente,
-puis le rematch applique les alias et insère les écoutes nouvellement résolues).
+`app:aliases:musicbrainz` → `app:scrobbles:rematch`** (les deux générateurs
+n'écrivent pas dans Navidrome — l'offline d'abord puisqu'il ne coûte rien et
+épuise les cas faciles, l'online ensuite pour ce qui reste ; le rematch remet
+d'abord en attente les non-matchés couverts par les nouveaux alias, puis les
+applique et insère les écoutes nouvellement résolues).
 
 ### Note sur le compteur de lecture Navidrome
 
@@ -798,12 +801,17 @@ Normalisation (`np_normalize`) : minuscules, suppression des accents (NFKD) et
 de la ponctuation — `Beyoncé` = `Beyonce`, `AC/DC` = `ACDC`, etc.
 
 Un scrobble non matché n'est pas abandonné : au début de chaque sync
-Navidrome, les non-matchés des artistes **ajoutés à la bibliothèque** depuis
-le sync précédent (`media_file.created_at`) repassent en pending, ainsi
-qu'une part (`LASTFM_UNMATCHED_RETRY_PER_RUN`, les plus écoutés d'abord) de
-ceux dont l'échec en cache a expiré. Le premier sync ne fait que poser le
-repère : pour rattraper l'existant d'un coup, `app:scrobbles:requeue-unmatched`
-puis un sync (ou « Rematcher tous »).
+Navidrome, repassent en pending :
+- les non-matchés des artistes **ajoutés à la bibliothèque** depuis le sync
+  précédent (`media_file.created_at`) ;
+- ceux que couvre un **alias d'artiste ou de morceau créé** depuis le sync
+  précédent (UI, MCP, générateurs) ;
+- une part (`LASTFM_UNMATCHED_RETRY_PER_RUN`, les plus écoutés d'abord) de
+  ceux dont l'échec en cache a expiré.
+
+Le premier sync ne fait que poser les repères. Une remise en attente complète
+(`app:scrobbles:requeue-unmatched`) n'est donc plus nécessaire en routine : elle
+reste utile après un changement du matcher, pour tout rejouer d'un coup.
 
 Les couples insolubles automatiquement se gèrent via les **alias** : UI,
 `app:aliases:generate` (offline, MBID-only) ou `app:aliases:musicbrainz`

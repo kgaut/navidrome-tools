@@ -5,6 +5,7 @@ namespace App\Service;
 use App\Entity\ScrobbleSync;
 use App\Navidrome\NavidromeRepository;
 use App\Navidrome\NavidromeStringNormalizer;
+use App\Repository\LastFmAliasRepository;
 use App\Repository\LastFmArtistAliasRepository;
 use App\Repository\LastFmMatchCacheRepository;
 use App\Repository\ScrobbleSyncRepository;
@@ -17,14 +18,19 @@ use App\Repository\SettingRepository;
  * Before this, an unmatched scrobble was never retried on its own: only a
  * manual rematch put it back. The negative-cache TTL promised a retry
  * « once the answer may have changed », but nothing re-read the rows.
- * Two triggers, both targeted:
+ * Three triggers, all targeted:
  *
  *  1. Library grew — `MAX(media_file.created_at)` moved past the watermark
  *     stored at the previous run: every unmatched couple whose artist (full
  *     credit, feat-less, lead artist, or artist-alias target) belongs to an
  *     added artist, negative cache purged. The first run only records the
  *     watermark.
- *  2. Expired miss — unmatched couples with no negative cache entry younger
+ *  2. Alias added (#337) — artist or track aliases created since the last
+ *     run (id watermark): every unmatched couple the new alias covers,
+ *     negative cache purged. Replaces the monthly full requeue, which put
+ *     every unmatched scrobble back in the queue to apply a handful of new
+ *     aliases. The first run only records the watermarks.
+ *  3. Expired miss — unmatched couples with no negative cache entry younger
  *     than the TTL, most played first, at most `$expiredPerRun` couples per
  *     sync. A couple that misses again gets a fresh negative and waits one
  *     more TTL: the backlog is worked through in rotation, without a burst
@@ -33,6 +39,8 @@ use App\Repository\SettingRepository;
 class UnmatchedCatchUp
 {
     public const SETTING_WATERMARK = 'navidrome.library_watermark';
+    public const SETTING_ARTIST_ALIAS_WATERMARK = 'catchup.artist_alias_watermark';
+    public const SETTING_TRACK_ALIAS_WATERMARK = 'catchup.track_alias_watermark';
 
     public function __construct(
         private readonly NavidromeRepository $navidrome,
@@ -42,11 +50,12 @@ class UnmatchedCatchUp
         private readonly ?LastFmArtistAliasRepository $artistAliases = null,
         private readonly int $cacheTtlDays = 30,
         private readonly int $expiredPerRun = 200,
+        private readonly ?LastFmAliasRepository $trackAliases = null,
     ) {
     }
 
     /**
-     * @return array{library_couples: int, expired_couples: int, requeued: int}
+     * @return array{library_couples: int, alias_couples: int, expired_couples: int, requeued: int}
      */
     public function run(): array
     {
@@ -54,18 +63,20 @@ class UnmatchedCatchUp
         $requeued = 0;
 
         $library = $this->afterLibraryChange($couples);
-        foreach ($library as $couple) {
+        $alias = array_diff_key($this->afterAliasAdded($couples), $library);
+        foreach ($library + $alias as $couple) {
             $this->cache->purgeByCouple($couple['artist'], $couple['title']);
             $requeued += $this->requeue($couple);
         }
 
-        $expired = $this->expired($couples, $library);
+        $expired = $this->expired($couples, $library + $alias);
         foreach ($expired as $couple) {
             $requeued += $this->requeue($couple);
         }
 
         return [
             'library_couples' => count($library),
+            'alias_couples' => count($alias),
             'expired_couples' => count($expired),
             'requeued' => $requeued,
         ];
@@ -107,6 +118,58 @@ class UnmatchedCatchUp
         }
 
         return $out;
+    }
+
+    /**
+     * Couples covered by an artist or track alias created since the stored
+     * id watermarks, which are moved forward. A missing watermark (first run)
+     * is only recorded.
+     *
+     * @param list<array{artist: string, title: string, mbid_albums: ?string, plays: int}> $couples
+     *
+     * @return array<string, array{artist: string, title: string}> keyed by couple
+     */
+    private function afterAliasAdded(array $couples): array
+    {
+        $artistKeys = $this->artistAliases !== null
+            ? $this->aliasKeysSince(self::SETTING_ARTIST_ALIAS_WATERMARK, $this->artistAliases)
+            : [];
+        $trackKeys = $this->trackAliases !== null
+            ? $this->aliasKeysSince(self::SETTING_TRACK_ALIAS_WATERMARK, $this->trackAliases)
+            : [];
+        if ($artistKeys === [] && $trackKeys === []) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($couples as $couple) {
+            $artistN = NavidromeRepository::normalize((string) $couple['artist']);
+            $titleN = NavidromeRepository::normalize((string) $couple['title']);
+            if (isset($artistKeys[$artistN]) || isset($trackKeys[$artistN . "\0" . $titleN])) {
+                $out[self::key($couple)] = ['artist' => (string) $couple['artist'], 'title' => (string) $couple['title']];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function aliasKeysSince(string $setting, LastFmArtistAliasRepository|LastFmAliasRepository $repo): array
+    {
+        $stored = $this->settings->get($setting);
+        if ($stored === '') {
+            $this->settings->set($setting, (string) $repo->maxId());
+
+            return [];
+        }
+        $added = $repo->addedSince((int) $stored);
+        if ($added['max_id'] !== (int) $stored) {
+            $this->settings->set($setting, (string) $added['max_id']);
+        }
+
+        return $added['keys'];
     }
 
     /**
