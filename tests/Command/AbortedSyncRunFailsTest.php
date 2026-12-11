@@ -33,7 +33,7 @@ class AbortedSyncRunFailsTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{0: class-string<Command>, 1: string}>
+     * @return iterable<string, array{0: class-string<RematchCommand|SyncNavidromeCommand>, 1: string}>
      */
     public static function commands(): iterable
     {
@@ -42,7 +42,7 @@ class AbortedSyncRunFailsTest extends TestCase
     }
 
     /**
-     * @param class-string<Command> $class
+     * @param class-string<RematchCommand|SyncNavidromeCommand> $class
      */
     #[DataProvider('commands')]
     public function testAbortedRunExitsInFailureAndRecordsTheFailure(string $class, string $name): void
@@ -56,7 +56,7 @@ class AbortedSyncRunFailsTest extends TestCase
     }
 
     /**
-     * @param class-string<Command> $class
+     * @param class-string<RematchCommand|SyncNavidromeCommand> $class
      */
     #[DataProvider('commands')]
     public function testCompleteRunStillSucceeds(string $class, string $name): void
@@ -68,7 +68,7 @@ class AbortedSyncRunFailsTest extends TestCase
     }
 
     /**
-     * @param class-string<Command> $class
+     * @param class-string<RematchCommand|SyncNavidromeCommand> $class
      *
      * @return array{0: CommandTester, 1: list<?string>}
      */
@@ -94,7 +94,10 @@ class AbortedSyncRunFailsTest extends TestCase
         );
 
         $app = new Application();
-        $app->add(new $class($service, $recorder, $this->createMock(NavidromeContainerManager::class)));
+        $container = $this->createMock(NavidromeContainerManager::class);
+        $app->add($class === RematchCommand::class
+            ? new RematchCommand($service, $recorder, $container)
+            : new SyncNavidromeCommand($service, $recorder, $container));
         $tester = new CommandTester($app->find($name));
         $tester->execute(['--force' => true]);
 
