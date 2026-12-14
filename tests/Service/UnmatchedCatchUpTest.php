@@ -9,6 +9,7 @@ use App\Repository\LastFmArtistAliasRepository;
 use App\Repository\LastFmMatchCacheRepository;
 use App\Repository\ScrobbleSyncRepository;
 use App\Repository\SettingRepository;
+use App\Repository\UnmatchedRetryRepository;
 use App\Service\UnmatchedCatchUp;
 use App\Tests\Navidrome\NavidromeFixtureFactory;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -129,6 +130,45 @@ class UnmatchedCatchUpTest extends TestCase
         $this->assertSame([], $this->requeued);
     }
 
+    public function testRetriedCouplesWaitOneTtlEvenWithoutANegative(): void
+    {
+        // #341: the Last.fm step is skipped, so a miss leaves no negative;
+        // the couples retried at the previous run must not come back.
+        $this->stored[UnmatchedCatchUp::SETTING_WATERMARK] = '2026-11-01 10:00:00';
+        $this->cache->method('freshNegativeKeys')->willReturn([]);
+        $retries = $this->createMock(UnmatchedRetryRepository::class);
+        $retries->expects($this->once())->method('purgeOlderThan')->with(30);
+        $retries->method('recentKeys')->with(30)->willReturn([
+            NavidromeRepository::normalize('Mobb Deep feat. Lil Kim') . "\0" . NavidromeRepository::normalize('Quiet Storm') => true,
+        ]);
+        $retries->expects($this->once())->method('markRetried')->with([
+            [NavidromeRepository::normalize('Gaël Faye'), NavidromeRepository::normalize('Irruption')],
+            [NavidromeRepository::normalize('Guts'), NavidromeRepository::normalize('Take a Look Around You')],
+        ]);
+
+        $out = $this->catchUp(perRun: 2, retries: $retries)->run();
+
+        $this->assertSame(2, $out['expired_couples']);
+        $this->assertSame(['Gaël Faye / Irruption', 'Guts / Take a Look Around You'], $this->requeued);
+    }
+
+    public function testFreshNegativeUnderTheAliasTargetHoldsTheCoupleBack(): void
+    {
+        // #341: the matcher caches the miss of an aliased artist under the
+        // alias target, not under the scrobble artist.
+        $this->stored[UnmatchedCatchUp::SETTING_WATERMARK] = '2026-11-01 10:00:00';
+        $this->cache->method('freshNegativeKeys')->willReturn([
+            NavidromeRepository::normalize('Gael Faye') . "\0" . NavidromeRepository::normalize('Irruption') => true,
+        ]);
+        $aliases = $this->createMock(LastFmArtistAliasRepository::class);
+        $aliases->method('resolve')->willReturnCallback(fn (string $a) => $a === 'Gaël Faye' ? 'Gael Faye' : null);
+
+        $out = $this->catchUp(aliases: $aliases, perRun: 2)->run();
+
+        $this->assertSame(['Mobb Deep feat. Lil Kim / Quiet Storm', 'Guts / Take a Look Around You'], $this->requeued);
+        $this->assertSame(2, $out['expired_couples']);
+    }
+
     /** Read through a call: the settings mock writes the property behind PHPStan's back. */
     private function watermark(): string
     {
@@ -151,6 +191,7 @@ class UnmatchedCatchUpTest extends TestCase
         int $ttl = 30,
         int $perRun = 200,
         ?LastFmAliasRepository $trackAliases = null,
+        ?UnmatchedRetryRepository $retries = null,
     ): UnmatchedCatchUp {
         return new UnmatchedCatchUp(
             new NavidromeRepository($this->path, 'admin'),
@@ -161,6 +202,7 @@ class UnmatchedCatchUpTest extends TestCase
             $ttl,
             $perRun,
             $trackAliases,
+            $retries,
         );
     }
 

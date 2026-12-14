@@ -9,6 +9,17 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Corrigé
+
+- **Rattrapage des non-matchés : les échecs « expirés » ne repassent plus en
+  boucle** (issue #341). Depuis que Last.fm refuse la clé d'API, un échec de
+  matching n'est plus mis en cache. Le rattrapage du sync remettait donc en
+  attente, à chaque passage, les mêmes couples les plus écoutés. Il mémorise
+  maintenant ses tentatives (table `unmatched_retry`, migration
+  `Version20261214100000`) : un couple retenté attend un TTL avant d'être repris.
+  Il cherche aussi l'échec en cache sous l'artiste cible d'un alias, la clé
+  qu'écrit le matcher. ADR `0341-matching-tentatives-du-rattrapage-memorisees`.
+
 ## [2.5.1] - 2026-12-14
 
 ### Corrigé
