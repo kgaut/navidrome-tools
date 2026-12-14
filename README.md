@@ -807,7 +807,9 @@ Navidrome, repassent en pending :
 - ceux que couvre un **alias d'artiste ou de morceau créé** depuis le sync
   précédent (UI, MCP, générateurs) ;
 - une part (`LASTFM_UNMATCHED_RETRY_PER_RUN`, les plus écoutés d'abord) de
-  ceux dont l'échec en cache a expiré.
+  ceux dont l'échec en cache a expiré. Un couple retenté ainsi attend ensuite
+  un TTL avant d'être repris, même si l'échec n'a pas été mis en cache (clé
+  Last.fm refusée, par exemple).
 
 Le premier sync ne fait que poser les repères. Une remise en attente complète
 (`app:scrobbles:requeue-unmatched`) n'est donc plus nécessaire en routine : elle

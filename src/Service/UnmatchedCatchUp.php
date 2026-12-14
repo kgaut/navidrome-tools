@@ -10,6 +10,7 @@ use App\Repository\LastFmArtistAliasRepository;
 use App\Repository\LastFmMatchCacheRepository;
 use App\Repository\ScrobbleSyncRepository;
 use App\Repository\SettingRepository;
+use App\Repository\UnmatchedRetryRepository;
 
 /**
  * Puts unmatched scrobbles back to `pending` at the start of every
@@ -34,7 +35,12 @@ use App\Repository\SettingRepository;
  *     than the TTL, most played first, at most `$expiredPerRun` couples per
  *     sync. A couple that misses again gets a fresh negative and waits one
  *     more TTL: the backlog is worked through in rotation, without a burst
- *     of Last.fm calls.
+ *     of Last.fm calls. The negative is looked up under the scrobble artist
+ *     and under its artist-alias target, the key the matcher writes (#341).
+ *     Each retry is also recorded (`unmatched_retry`) and holds the couple
+ *     back for one TTL whatever the outcome: a miss that leaves no negative
+ *     (Last.fm step unavailable) no longer brings the same couples back on
+ *     every run (#341).
  */
 class UnmatchedCatchUp
 {
@@ -51,6 +57,7 @@ class UnmatchedCatchUp
         private readonly int $cacheTtlDays = 30,
         private readonly int $expiredPerRun = 200,
         private readonly ?LastFmAliasRepository $trackAliases = null,
+        private readonly ?UnmatchedRetryRepository $retries = null,
     ) {
     }
 
@@ -185,18 +192,30 @@ class UnmatchedCatchUp
         }
 
         $fresh = $this->cache->freshNegativeKeys($this->cacheTtlDays);
+        $this->retries?->purgeOlderThan($this->cacheTtlDays);
+        $retried = $this->retries?->recentKeys($this->cacheTtlDays) ?? [];
         $out = [];
+        $marks = [];
         foreach ($couples as $couple) {
             if (count($out) >= $this->expiredPerRun) {
                 break;
             }
-            $artistN = NavidromeRepository::normalize((string) $couple['artist']);
+            $artist = (string) $couple['artist'];
+            $artistN = NavidromeRepository::normalize($artist);
             $titleN = NavidromeRepository::normalize((string) $couple['title']);
-            if (isset($exclude[self::key($couple)]) || isset($fresh[$artistN . "\0" . $titleN])) {
+            $coupleKey = $artistN . "\0" . $titleN;
+            if (isset($exclude[self::key($couple)]) || isset($fresh[$coupleKey]) || isset($retried[$coupleKey])) {
                 continue;
             }
-            $out[] = ['artist' => (string) $couple['artist'], 'title' => (string) $couple['title']];
+            // The matcher rewrites an aliased artist before caching its miss.
+            $resolved = $this->artistAliases?->resolve($artist);
+            if ($resolved !== null && $resolved !== '' && isset($fresh[NavidromeRepository::normalize($resolved) . "\0" . $titleN])) {
+                continue;
+            }
+            $out[] = ['artist' => $artist, 'title' => (string) $couple['title']];
+            $marks[] = [$artistN, $titleN];
         }
+        $this->retries?->markRetried($marks);
 
         return $out;
     }
