@@ -9,6 +9,13 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Corrigé
+
+- **Sécurité : `lcobucci/jwt` 5.6.1 → 5.7.0** (issue #339). Corrige l'avis
+  GHSA-g3gx-p6xp-9gxq (gravité moyenne) : `verify()` levait une exception sur
+  certaines signatures ECDSA au lieu de les rejeter. Non exploitable ici : le
+  serveur OAuth du serveur MCP signe ses jetons en RSA, jamais en ECDSA.
+
 ## [2.5.0] - 2026-12-11
 
 ### Modifié
