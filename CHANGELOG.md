@@ -9,6 +9,8 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+## [2.5.3] - 2026-12-16
+
 ### Corrigé
 
 - **Sécurité : composants Symfony 7.4 → 7.4.27** (issue #343). Corrige les
@@ -782,7 +784,8 @@ L'ancienne POC reste accessible via le tag `poc-v0`.
   `BackupService`, sessions persistantes ; CI (phpcs, PHPStan, PHPUnit, lint
   Twig, build Docker).
 
-[Non publié]: https://github.com/kgaut/navidrome-tools/compare/2.5.2...HEAD
+[Non publié]: https://github.com/kgaut/navidrome-tools/compare/2.5.3...HEAD
+[2.5.3]: https://github.com/kgaut/navidrome-tools/compare/2.5.2...2.5.3
 [2.5.2]: https://github.com/kgaut/navidrome-tools/compare/2.5.1...2.5.2
 [2.5.1]: https://github.com/kgaut/navidrome-tools/compare/2.5.0...2.5.1
 [2.5.0]: https://github.com/kgaut/navidrome-tools/compare/2.4.0...2.5.0
