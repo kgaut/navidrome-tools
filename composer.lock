@@ -6895,16 +6895,16 @@
         },
         {
             "name": "symfony/security-http",
-            "version": "v7.4.24",
+            "version": "v7.4.27",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/security-http.git",
-                "reference": "1a821c485fa8ac4dd56b97bb9d4fef5a02e63745"
+                "reference": "7608a68d9c630662521073015ea56b3a1e0e547d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/security-http/zipball/1a821c485fa8ac4dd56b97bb9d4fef5a02e63745",
-                "reference": "1a821c485fa8ac4dd56b97bb9d4fef5a02e63745",
+                "url": "https://api.github.com/repos/symfony/security-http/zipball/7608a68d9c630662521073015ea56b3a1e0e547d",
+                "reference": "7608a68d9c630662521073015ea56b3a1e0e547d",
                 "shasum": ""
             },
             "require": {
@@ -6933,6 +6933,7 @@
                 "symfony/expression-language": "^6.4|^7.0|^8.0",
                 "symfony/http-client": "^6.4|^7.0|^8.0",
                 "symfony/http-client-contracts": "^3.0",
+                "symfony/notifier": "^6.4|^7.0|^8.0",
                 "symfony/rate-limiter": "^6.4|^7.0|^8.0",
                 "symfony/routing": "^6.4|^7.0|^8.0",
                 "symfony/security-csrf": "^6.4|^7.0|^8.0",
@@ -6965,7 +6966,7 @@
             "description": "Symfony Security Component - HTTP Integration",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/security-http/tree/v7.4.24"
+                "source": "https://github.com/symfony/security-http/tree/v7.4.27"
             },
             "funding": [
                 {
@@ -6985,8 +6986,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-24T18:01:43+00:00",
-            "published-time": "2026-11-25T09:25:08+00:00"
+            "time": "2026-12-15T18:49:24+00:00",
+            "published-time": "2026-12-16T08:31:12+00:00"
         },
         {
             "name": "symfony/service-contracts",
