@@ -9,6 +9,19 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Corrigé
+
+- **Sécurité : composants Symfony 7.4 → 7.4.27** (issue #343). Corrige les
+  avis Symfony du 16/12/2026 relevés par depsec, dont CVE-2026-149647
+  (critique, contournement d'`UriSigner` dans `psr-http-message-bridge`) et
+  les avis de gravité haute sur `http-foundation`, `http-kernel`, `cache`,
+  `security-*`, `validator`, `form`, `http-client` et `browser-kit`. Quinze
+  paquets montés un à un, sans autre dépendance touchée : `psr-http-message-bridge`,
+  `http-foundation`, `http-kernel`, `cache`, `security-core`, `security-http`,
+  `security-bundle`, `validator`, `error-handler`, `form`, `http-client`,
+  `routing`, `framework-bundle`, `browser-kit`, `dom-crawler`. Seul
+  `composer.lock` change ; `composer audit` ne signale plus rien.
+
 ## [2.5.2] - 2026-12-14
 
 ### Corrigé
