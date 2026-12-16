@@ -4399,16 +4399,16 @@
         },
         {
             "name": "symfony/framework-bundle",
-            "version": "v7.4.24",
+            "version": "v7.4.27",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/framework-bundle.git",
-                "reference": "9014dc179c0d9b91d86849e3318202b2a1e92353"
+                "reference": "15ed7fbea1b7a6310cb9fa345ddb4a0985477606"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/framework-bundle/zipball/9014dc179c0d9b91d86849e3318202b2a1e92353",
-                "reference": "9014dc179c0d9b91d86849e3318202b2a1e92353",
+                "url": "https://api.github.com/repos/symfony/framework-bundle/zipball/15ed7fbea1b7a6310cb9fa345ddb4a0985477606",
+                "reference": "15ed7fbea1b7a6310cb9fa345ddb4a0985477606",
                 "shasum": ""
             },
             "require": {
@@ -4447,6 +4447,7 @@
                 "symfony/mime": "<6.4.37|>=7.0,<7.4.9|>=8.0,<8.0.9",
                 "symfony/property-access": "<6.4",
                 "symfony/property-info": "<6.4",
+                "symfony/routing": "<7.4.27|>=8.0,<8.1.15|>=8.2,<8.2.2",
                 "symfony/runtime": "<6.4.13|>=7.0,<7.1.6",
                 "symfony/scheduler": "<6.4.4|>=7.0.0,<7.0.4",
                 "symfony/security-core": "<6.4",
@@ -4532,7 +4533,7 @@
             "description": "Provides a tight integration between Symfony components and the Symfony full-stack framework",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/framework-bundle/tree/v7.4.24"
+                "source": "https://github.com/symfony/framework-bundle/tree/v7.4.27"
             },
             "funding": [
                 {
@@ -4552,8 +4553,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-24T18:01:43+00:00",
-            "published-time": "2026-11-25T09:24:55+00:00"
+            "time": "2026-12-15T18:49:24+00:00",
+            "published-time": "2026-12-16T08:30:10+00:00"
         },
         {
             "name": "symfony/http-client",
