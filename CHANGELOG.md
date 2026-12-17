@@ -9,6 +9,13 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 <!-- Ajouter ici les changements de la prochaine version, sous Ajouté / Modifié / Corrigé / Supprimé. -->
 
+### Modifié
+
+- **Cycle de nuit : l'étape « alias MusicBrainz » est retirée** (issue #334).
+  Sur une grosse file de non-matchés, elle dépassait deux heures, débordait sur
+  le rematch et ne créait aucun alias. `app:aliases:musicbrainz` reste
+  disponible à la main ; la ligne est commentée dans `scripts/navidrome-sync.sh`.
+
 ## [2.5.3] - 2026-12-16
 
 ### Corrigé

@@ -584,6 +584,11 @@ nouveaux ou expirés coûtent une requête. Le cache garde les candidats, pas le
 verdict, qui est recalculé à chaque passage contre la bibliothèque du moment.
 Une recherche en échec n'est pas mise en cache.
 
+Elle ne fait **plus partie du cycle de nuit** (`scripts/navidrome-sync.sh`,
+#334) : interroger MusicBrainz à environ une requête par seconde peut prendre
+plusieurs heures quand beaucoup d'artistes sont non matchés. Elle se lance à
+la main, avec `--limit` pour borner le nombre d'artistes traités.
+
 Lancer `app:scrobbles:requeue-unmatched` puis `app:scrobbles:rematch` ensuite
 pour appliquer les alias créés.
 
