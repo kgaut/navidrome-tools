@@ -79,7 +79,10 @@ run_aux "fetch écoutes"             "${PHP_BIN[@]}" bin/console app:scrobbles:f
 run_aux "loves Navidrome → source"   "${PHP_BIN[@]}" bin/console app:loves:push --no-interaction
 run_aux "loved → scrobbles"          "${PHP_BIN[@]}" bin/console app:loves:flag-scrobbles --no-interaction
 run_aux "alias resolubles"           "${PHP_BIN[@]}" bin/console app:aliases:generate --no-interaction
-run_aux "alias MusicBrainz"          "${PHP_BIN[@]}" bin/console app:aliases:musicbrainz --no-interaction
+# Alias MusicBrainz retiré du cycle de nuit (#334) : sur une grosse file de
+# non-matchés, l'étape a dépassé deux heures (requêtes en ligne, ~1 req/s) et
+# débordé sur le rematch, sans créer d'alias. À lancer à la main au besoin.
+# run_aux "alias MusicBrainz"        "${PHP_BIN[@]}" bin/console app:aliases:musicbrainz --no-interaction
 run_aux "stats Navidrome"            "${PHP_BIN[@]}" bin/console app:navidrome:stats:compute --no-interaction
 run_aux "playlists"                  "${PHP_BIN[@]}" bin/console app:playlists:generate --all --no-interaction
 run_aux "recommandations"            "${PHP_BIN[@]}" bin/console app:recommendations:compute --no-interaction
