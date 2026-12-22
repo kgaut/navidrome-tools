@@ -16,6 +16,15 @@ et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
   le rematch et ne créait aucun alias. `app:aliases:musicbrainz` reste
   disponible à la main ; la ligne est commentée dans `scripts/navidrome-sync.sh`.
 
+### Corrigé
+
+- **Sécurité : `twig/twig` 3.31.1 → 3.32.1** (issue #346). Corrige les quatre
+  avis Twig du 21/12/2026 relevés par depsec : CVE-2026-156287 (élevée,
+  contournement de la sandbox), CVE-2026-156288 (moyenne, politique
+  `__toString()` de la sandbox) et CVE-2026-156285 / CVE-2026-156286 (faibles,
+  les blocs d'`embed` et les macros ignoraient la stratégie d'un `autoescape`
+  englobant). Seul `composer.lock` change ; `composer audit` ne signale plus rien.
+
 ## [2.5.3] - 2026-12-16
 
 ### Corrigé
